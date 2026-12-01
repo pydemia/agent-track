@@ -155,6 +155,32 @@ test("missing, repeated, incorrect and revoked credentials fail closed before ba
   } finally { await f.close(); }
 });
 
+test("forwards only the signed permission list and decision requests", async () => {
+  const f = await fixture();
+  try {
+    const list = `${run}/tool-permissions`;
+    const decision = `${list}/${uuid}/decision`;
+    const body = Buffer.from('{"decision":"allow_once","policyRevision":0}');
+    assert.equal((await send(f.port, list)).status, 201);
+    assert.equal((await send(f.port, decision, [
+      ...validHeaders, "Content-Type", "application/json", "Content-Length", String(body.length),
+    ], "POST", body)).status, 201);
+    assert.deepEqual(f.seen.map(({ url, method }) => [url, method]), [
+      [list, "GET"], [decision, "POST"],
+    ]);
+    assert.deepEqual(f.seen[1]!.body, body);
+    for (const [method, path] of [
+      ["GET", decision], ["POST", list], ["GET", `${list}?limit=1`],
+      ["POST", `${decision}?extra=1`], ["POST", `${list}/not-a-uuid/decision`],
+    ] as const) {
+      assert.equal((await send(f.port, path, validHeaders, method)).status, 403);
+    }
+    assert.equal((await send(f.port, list, replace("x-demian-delegation"))).status, 403);
+    assert.equal((await send(f.port, decision, replace("Authorization", "Bearer wrong"), "POST")).status, 401);
+    assert.equal(f.seen.length, 2);
+  } finally { await f.close(); }
+});
+
 test("rejects weird paths, host variants, methods, GET bodies and oversized POST before backend", async () => {
   const f = await fixture();
   try {
