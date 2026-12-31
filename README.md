@@ -26,7 +26,7 @@ Agent Track은 [sodiumsun/agenttrail](https://github.com/sodiumsun/agenttrail)�
 
 ## 실행
 
-Node 24 LTS가 필요합니다.
+Node 26.15.1 LTS가 필요합니다.
 
 ```powershell
 npm ci
